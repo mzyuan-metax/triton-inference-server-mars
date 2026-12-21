@@ -1,0 +1,10 @@
+[url "file://<USER-HOME>/tritonserver-mars/bundle/mirror/grpc"]
+    insteadOf = https://github.com/grpc/grpc.git
+[url "file://<USER-HOME>/tritonserver-mars/bundle/mirror/libevent"]
+    insteadOf = https://github.com/libevent/libevent.git
+[url "file://<USER-HOME>/tritonserver-mars/bundle/mirror/prometheus-cpp"]
+    insteadOf = https://github.com/jupp0r/prometheus-cpp.git
+[url "file://<USER-HOME>/tritonserver-mars/bundle/mirror/pybind11"]
+    insteadOf = https://github.com/pybind/pybind11
+[url "file://<USER-HOME>/tritonserver-mars/bundle/mirror/pybind11"]
+    insteadOf = https://github.com/pybind/pybind11.git
