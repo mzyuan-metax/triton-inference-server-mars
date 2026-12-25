@@ -1,85 +1,136 @@
+[中文版](README_CN.md)
+
 # triton-inference-server-mars
 
-## 概述
+## 1. Overview
 
-Triton Inference Server 是开源的推理服务软件：以文件系统模型仓库管理模型，经 HTTP/REST
-与 GRPC（KServe v2 协议）接收推理请求，按模型级调度器（含动态批处理）将请求路由至对应
-深度学习框架后端执行推理，支持多框架接入、并发模型执行、ensemble/BLS 模型编排与指标监控。
+Triton Inference Server is an open-source inference serving software: models
+are managed in a filesystem model repository, inference requests arrive over
+HTTP/REST and gRPC (KServe v2 protocol), and a per-model scheduler (with
+dynamic batching) routes requests to the corresponding deep-learning framework
+backend. This repository is its port to Mars HTHPCC as an
+**evaluation + bounding + minimal-useful-subset** delivery: the CPU server
+layer (model repository / scheduling / HTTP protocol / metrics) built from
+upstream main source in a fully offline real-card environment, plus an
+end-to-end minimal-backend verification. GPU inference backends live in
+separate upstream repositories; the integration route is documented in
+AGENTS.md §7.
 
-> 上游源：[triton-inference-server/server](https://github.com/triton-inference-server/server)（BSD-3-Clause）。
-> **Mars 版本**：`triton-inference-server2.77.0-hpcc3.10.2.6`——
-> 本仓发布版本标识；其余版本线信息见 tags 与 [AGENTS.md](AGENTS.md)。
+> Upstream source: [triton-inference-server/server](https://github.com/triton-inference-server/server) (BSD-3-Clause).
+> Version line and release identifiers (incl. SDK version) live in
+> [AGENTS.md](AGENTS.md) and tags.
 
-## 特性
+### Versions
 
-**支持**（本仓交付的 Mars 最小有用子集——CPU 服务端层，自上游 main 源码构建）：
-
-- 模型仓库管理（文件系统仓库、版本发现、模型管理 API、仓库索引/控制模式）
-- KServe v2 HTTP/REST 推理协议（infer / stream-infer / metadata / repository / health）
-- 模型级调度器：动态批处理（preferred batch size / 队列延迟）、并发模型实例
-- 后端框架接口（Backend C API）+ minimal 示例后端端到端验证（请求→调度→后端→响应全链路）
-- Prometheus 指标端点（请求成功/失败、执行计数、队列/计算时延；CPU 侧指标）
-- 系统共享内存、响应缓存、速率限制、统计与日志等核心服务面
-- 上游完整源码树保留（docs/qa/tools/deploy 等），供后端扩展与协议参考
-
-**不支持 / 已知限制**（本构建配置有意收窄；细节与路线见 AGENTS.md）：
-
-- GPU 核心支持关闭（TRITON_ENABLE_GPU=OFF）：GPU 显存池/GPU 指标/设备级调度不参与本子集
-- GRPC 端点关闭（TRITON_ENABLE_GRPC=OFF；HTTP 单协议）
-- GPU 指标、分布式追踪、云存储（S3/GCS/Azure）、ensemble、SageMaker/Vertex AI 端点关闭
-- GPU 推理后端（ONNX Runtime / PyTorch / vLLM / Python 后端等）为独立上游仓库，不在本仓
-  构建范围；Mars 集成路线（ORT 后端经厂商 HPCC 运行时候选路径）见 AGENTS.md「已知限制/边界」
-
-**分支与版本特性**：
-
-| 分支 | 版本 | 特性要点 |
+| Branch | Version | Highlights |
 |---|---|---|
-| `main` | 2.77.0dev（上游 main 快照） | CPU 服务端最小有用子集：模型仓库+调度+HTTP 协议+指标+minimal 后端 e2e |
+| `main` | 2.77.0 snapshot | CPU server layer + KServe v2 HTTP + minimal backend e2e; zero upstream source changes |
 
-## 编译
+## 2. Features
 
-前置条件：Mars HTHPCC 真机（gcc/g++ ≥ 11、python3、git、make）+ 离线依赖包（cmake/boost/
-openssl 源码与三方依赖镜像，布局与来源清单见 [mars/BUNDLE.md](mars/BUNDLE.md)）。
+**Supported**:
+- Model repository management (filesystem layout, repository index endpoint)
+- KServe v2 HTTP frontend: health/ready, model metadata, inference, server index
+- Per-model scheduling + dynamic batching configuration surface
+- Backend C API (minimal example backend proves the extension surface)
+- Metrics build surface (Prometheus-cpp compiled in; endpoint probing ⏳)
+- Offline build orchestration: insteadOf git mirrors + `TRITON_REPO_ORGANIZATION=file://`
+  (zero upstream source changes)
 
-```bash
-bash mars/setup_offline_env.sh        # cmake 3.31.10 + boost 头文件 + openssl 静态库
-bash mars/build_tritonserver.sh       # 服务端核心 + HTTP 前端 + minimal 示例后端
+**Not supported / known limitations** (AGENTS.md §7):
+- GPU core面 disabled in this subset (`TRITON_ENABLE_GPU=OFF`; GPU capability
+  rides on backends by upstream design); gRPC frontend off in the subset build
+- No preset GPU inference backends (separate upstream repos; integration route
+  in AGENTS.md §7: ORT backend first, python backend + torch-mars, vLLM backend)
+- TensorRT backend: dead end (NVIDIA proprietary runtime, not evaluated)
+
+## 3. Functionality
+
+Core capabilities: model serving orchestration (repository + scheduling +
+protocol + metrics) on Mars HTHPCC; backend extension surface via Backend C
+API.
+
+**Test coverage** (real-machine verified; four-state list in
+[mars/reports/](mars/reports/), reproducible via
+[mars/tests/run_all.sh](mars/tests/run_all.sh)):
+
+- Service API (KServe v2 HTTP gate-probed surface): **6/6 = 100%**
+  (/v2/health/ready, /v2/models/<m>/infer with output assertion, model
+  metadata, /v2/repository/index, /v2 server index, repository load);
+  gRPC endpoints / metrics endpoint / GPU backends ⏳ (excluded from
+  denominator).
+- Operators / CLI / Web: not applicable categories for this delivery
+  (server-layer subset; no operator surface of its own, no CLI tooling, no
+  web UI).
+
+## 4. Prompt
+
+```text
+Port Triton Inference Server to Mars HTHPCC.
+Build: mars/setup_offline_env.sh + mars/build_tritonserver.sh (offline mirrors).
+Verify: bash mars/tests/run_all.sh  (verify_e2e: server -> model -> KServe v2 infer)
 ```
 
-完整构建环境、离线镜像机制与实机注意事项见 [AGENTS.md](AGENTS.md)。
+Full prompt and constraints: AGENTS.md §4 (build orchestration) and
+mars/BUNDLE.md (offline dependency manifest).
 
-## 验证
-
-```bash
-bash mars/verify_e2e.sh
-```
-
-测试内容：服务端启动 → minimal 模型仓库加载 → KServe v2 HTTP 推理（INT32[4] 回显断言）→
-模型元数据与仓库索引端点 → 干净退出。测试条件：Mars GPU 真机、离线依赖包就位；
-服务端层为框架无关的宿主 C++ 代码，验证不依赖 GPU 占用。逐项数据见 AGENTS.md。
-
-## 运行
+## 5. Build
 
 ```bash
-# 构建产物（默认工作目录 $HOME/tritonserver-mars）
-$HOME/tritonserver-mars/build/src/tritonserver \
-    --model-repository=<模型仓库目录> --backend-directory=<后端目录> \
-    --http-port 8000 --grpc-port 0 --metrics-port 8002
+bash mars/setup_offline_env.sh     # cmake/boost/openssl toolchain
+bash mars/build_tritonserver.sh    # server core + HTTP frontend + minimal backend
 ```
 
-- Demo 案例：minimal 示例后端（backend 仓库 examples/backends/minimal，IN0→OUT0 INT32[4]
-  回显）+ 本仓 `mars/model_repository/minimal_nonbatching` 模型配置
-- 模型：本子集经任意符合 Backend C API 的后端接入模型；GPU 模型后端（ONNX Runtime 等）
-  集成路线见 AGENTS.md
-- 指标：`http://localhost:8002/metrics`（Prometheus 格式）
+Details (offline mirror mechanism, env vars, 16 build pitfalls):
+AGENTS.md §4–§5.
 
-## Release 情况
+## 6. Verify
 
-各版本以 tag 发布；见 [Releases](../../releases) 页。本交付为评估+最小有用子集（C++ 服务端
-层，无预编译 wheel 附件；构建产物为 tritonserver 可执行文件与 libtritonserver.so）。
-许可与引用：见 [LICENSE](LICENSE)（BSD-3-Clause，上游 NVIDIA 版权保留）。
+```bash
+bash mars/tests/run_all.sh
+```
 
-## Disclaimer / 免责声明
+Details: [mars/tests/run_all.sh](mars/tests/run_all.sh) wraps
+`mars/verify_e2e.sh` (start → model load → KServe v2 HTTP infer assertion →
+endpoint checks → clean exit) under flock GPU discipline.
+
+## 7. Run (Demo)
+
+```bash
+# server + minimal model repository (verify_e2e.sh does this end-to-end):
+tritonserver --model-repository=mars/model_repository \
+  --backend-directory=<install>/backends --http-port=8000
+curl -X POST -H 'Content-Type: application/json' \
+  -d '{"inputs":[{"name":"IN0","datatype":"INT32","shape":[4],"data":[7,8,9,10]}]}' \
+  http://localhost:8000/v2/models/minimal_nonbatching/infer
+```
+
+## 8. Requirements
+
+- Hardware: any Linux x86_64 build host (server-layer subset is CPU-only);
+  real-card machines used for verification
+- Software floor: gcc/g++ ≥ 11 (C++20), make, python3 ≥ 3.8, git; offline
+  bundle per mars/BUNDLE.md (cmake 3.31.10 / boost 1.89 / openssl 3.0.18 /
+  grpc+submodules mirror / libevent / prometheus-cpp / pybind11 / rapidjson /
+  companion-repo snapshots / cp310 wheelhouse)
+- Key dependencies:
+
+| Dependency | Version | Notes |
+|---|---|---|
+| gcc/g++ | ≥ 11 | C++20; 11.4 verified |
+| cmake | 3.31.10 | offline bundle |
+| boost headers | 1.89 | header-only usage |
+| openssl | 3.0.18 | static libs |
+
+Dependency manifest: mars/BUNDLE.md.
+
+## 9. Release
+
+- Tag `v2.77.0` + GitHub Release; Releases page:
+  https://github.com/mzyuan-metax/triton-inference-server-mars/releases
+- License: BSD-3-Clause (upstream Triton Inference Server).
+
+## Disclaimer
 
 本仓库代码基于上游开源项目适配修改，仅供研究测试使用。运行产生的任何系统异常、GPU 硬件损坏、数据丢失等风险，均由使用者自行承担，仓库维护者不承担相关责任。使用即表示同意本声明。联系邮箱：labelnet@foxmail.com。
 
