@@ -243,6 +243,7 @@ core/python 与 src/python 的 wheel 目标（hatchling 1.27 + mypy 1.11 + numpy
 | 日期 | 场景 | 结论 | 说明与处理 |
 |---|---|---|---|
 | 2026-12-25 | 一键 runner 入库 + 真机终验 | **ALL PASS** | `bash mars/tests/run_all.sh`（flock 排队 + HPCC_PATH export + verify_e2e 包装 + 测毕 ht-smi 复核）：server metadata OK → KServe v2 HTTP 推理断言（IN0=INT32[7,8,9,10] → OUT0 回显）→ 端点全通 → 干净退出，rc=0 |
+| 2026-12-25 | 推送前全树审计（audit.sh） | 误报放行 | 2 族命中均为上游既有内容：① `THIRD-PARTY-NOTICES.txt` 人名 "Don MacAskill" 含 maca 子串（自然词）；② `deploy/*/README.md` 上游 Grafana 文档占位口令 prom-operator（非真实凭据）。上游文件原文保真不改写 |
 | 2026-12-25 | 四态清单新增 | 在位 | `mars/reports/service-api-coverage.md`（KServe v2 HTTP 实证面 6/6=100%；gRPC/metrics/GPU 后端 ⏳ 不计分母，分母口径头部声明）；README 中英双版十节 |
 
 ## 7. 已知限制/边界
