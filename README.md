@@ -4,17 +4,23 @@
 
 ## 1. Overview
 
-Triton Inference Server is an open-source inference serving software: models
-are managed in a filesystem model repository, inference requests arrive over
-HTTP/REST and gRPC (KServe v2 protocol), and a per-model scheduler (with
-dynamic batching) routes requests to the corresponding deep-learning framework
-backend. This repository is its port to Mars HTHPCC as an
-**evaluation + bounding + minimal-useful-subset** delivery: the CPU server
-layer (model repository / scheduling / HTTP protocol / metrics) built from
-upstream main source in a fully offline real-card environment, plus an
-end-to-end minimal-backend verification. GPU inference backends live in
-separate upstream repositories; the integration route is documented in
-AGENTS.md §7.
+Triton Inference Server is an open-source inference serving software. Key
+characteristics:
+
+1. Models are managed in a filesystem model repository.
+2. Inference requests arrive over HTTP/REST and gRPC (KServe v2 protocol).
+3. A per-model scheduler (with dynamic batching) routes requests to the
+   corresponding deep-learning framework backend.
+
+This repository is its port to Mars HTHPCC as an **evaluation + bounding +
+minimal-useful-subset** delivery:
+
+1. The CPU server layer (model repository / scheduling / HTTP protocol /
+   metrics) built from upstream main source in a fully offline real-card
+   environment.
+2. An end-to-end minimal-backend verification.
+3. GPU inference backends live in separate upstream repositories; the
+   integration route is documented in AGENTS.md §7.
 
 > Upstream source: [triton-inference-server/server](https://github.com/triton-inference-server/server) (BSD-3-Clause).
 > Version line and release identifiers (incl. SDK version) live in
